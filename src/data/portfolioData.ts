@@ -5,6 +5,76 @@ export interface CredentialAssetItem {
   issuer: string;
 }
 
+export interface ExperienceItem {
+  id: string;
+  role: string;
+  organization: string;
+  period: string;
+  type: string;
+  highlights: string[];
+  color: "emerald" | "cyan" | "violet";
+  active: boolean;
+}
+
+export const EXPERIENCES: ExperienceItem[] = [
+  {
+    id: "1",
+    role: "Network Operations Center Engineer",
+    organization: "Cloud Omnium Ltd.",
+    period: "Nov 2026 – Present",
+    type: "On-site, Full-time",
+    highlights: [
+      "Monitor network infrastructure, connectivity, and service availability.",
+      "Perform network monitoring, incident handling, and technical support.",
+      "Support network reliability, uptime, and efficient service operations.",
+    ],
+    color: "emerald",
+    active: true,
+  },
+  {
+    id: "2",
+    role: "Security Researcher",
+    organization: "HackerOne & Bugcrowd",
+    period: "Jan 2025 – Present",
+    type: "Remote, Part-time",
+    highlights: [
+      "Identify and validate vulnerabilities in web applications.",
+      "Develop proof-of-concept demonstrations and report findings responsibly.",
+      "Provide technical details and remediation recommendations.",
+    ],
+    color: "cyan",
+    active: true,
+  },
+  {
+    id: "3",
+    role: "Network & Infrastructure Engineer",
+    organization: "Sasthotech",
+    period: "Jul 2026 – Oct 2026",
+    type: "On-site, Full-time",
+    highlights: [
+      "Troubleshoot network infrastructure, IT systems, and enterprise connectivity.",
+      "Configure and maintain network devices, hardware, software, and IT infrastructure.",
+      "Monitor network performance and resolve technical issues.",
+    ],
+    color: "violet",
+    active: false,
+  },
+  {
+    id: "4",
+    role: "Junior Cybersecurity Engineer",
+    organization: "Aspire Tech Services and Solutions Corp. (USA)",
+    period: "Oct 2025 – Jul 2026",
+    type: "Remote, Full-time",
+    highlights: [
+      "Contributed to remote cybersecurity projects and security assessments.",
+      "Prepared technical bids, proposals, and project documentation.",
+      "Performed threat analysis and collaborated with international teams.",
+    ],
+    color: "emerald",
+    active: false,
+  },
+];
+
 const CERTIFICATE_FILES: { file: string; title: string; issuer: string }[] = [
   { file: "Screenshot 2026-11-26 234341.png", title: "Technical Support Fundamentals", issuer: "Google / Coursera" },
   { file: "Screenshot 2026-11-26 234549.png", title: "Use AI as a Creative or Expert Partner", issuer: "Google / Coursera" },

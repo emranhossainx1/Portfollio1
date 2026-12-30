@@ -1,64 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import SectionHeading from "./SectionHeading";
 import { Building2, Calendar, Briefcase } from "lucide-react";
-
-const EXPERIENCES = [
-  {
-    role: "Network Operations Center Engineer",
-    organization: "Cloud Omnium Ltd.",
-    period: "Nov 2026 – Present",
-    type: "On-site, Full-time",
-    highlights: [
-      "Monitor network infrastructure, connectivity, and service availability.",
-      "Perform network monitoring, incident handling, and technical support.",
-      "Support network reliability, uptime, and efficient service operations.",
-    ],
-    color: "emerald",
-    active: true,
-  },
-  {
-    role: "Security Researcher",
-    organization: "HackerOne & Bugcrowd",
-    period: "Jan 2025 – Present",
-    type: "Remote, Part-time",
-    highlights: [
-      "Identify and validate vulnerabilities in web applications.",
-      "Develop proof-of-concept demonstrations and report findings responsibly.",
-      "Provide technical details and remediation recommendations.",
-    ],
-    color: "cyan",
-    active: true,
-  },
-  {
-    role: "Network & Infrastructure Engineer",
-    organization: "Sasthotech",
-    period: "Jul 2026 – Oct 2026",
-    type: "On-site, Full-time",
-    highlights: [
-      "Troubleshoot network infrastructure, IT systems, and enterprise connectivity.",
-      "Configure and maintain network devices, hardware, software, and IT infrastructure.",
-      "Monitor network performance and resolve technical issues.",
-    ],
-    color: "violet",
-    active: false,
-  },
-  {
-    role: "Junior Cybersecurity Engineer",
-    organization: "Aspire Tech Services and Solutions Corp. (USA)",
-    period: "Oct 2025 – Jul 2026",
-    type: "Remote, Full-time",
-    highlights: [
-      "Contributed to remote cybersecurity projects and security assessments.",
-      "Prepared technical bids, proposals, and project documentation.",
-      "Performed threat analysis and collaborated with international teams.",
-    ],
-    color: "emerald",
-    active: false,
-  },
-];
+import { EXPERIENCES, type ExperienceItem } from "@/data/portfolioData";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const colorClasses: Record<string, { dot: string; border: string; glow: string }> = {
   emerald: {
@@ -80,6 +27,33 @@ const colorClasses: Record<string, { dot: string; border: string; glow: string }
 
 export default function ExperienceSection() {
   const ref = useRef(null);
+  const [items, setItems] = useState<ExperienceItem[]>(EXPERIENCES);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase
+      .from("experiences")
+      .select("id, role, organization, period, employment_type, highlights, is_active")
+      .order("sort_order", { ascending: true })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const colors: ("emerald" | "cyan" | "violet")[] = ["emerald", "cyan", "violet"];
+          setItems(
+            data.map((d, idx) => ({
+              id: d.id,
+              role: d.role,
+              organization: d.organization,
+              period: d.period,
+              type: d.employment_type,
+              highlights: Array.isArray(d.highlights) ? d.highlights : [],
+              color: colors[idx % colors.length],
+              active: Boolean(d.is_active),
+            }))
+          );
+        }
+      });
+  }, []);
 
   return (
     <section id="experience" className="relative py-24 md:py-32" ref={ref}>
@@ -96,7 +70,7 @@ export default function ExperienceSection() {
           <div className="absolute left-4 md:left-8 top-0 bottom-0 w-[2px] timeline-spine opacity-50" />
 
           <div className="space-y-8">
-            {EXPERIENCES.map((exp, i) => {
+            {items.map((exp, i) => {
               const colors = colorClasses[exp.color] || colorClasses.emerald;
               const isLeft = i % 2 === 0;
 

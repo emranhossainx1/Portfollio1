@@ -19,9 +19,10 @@ import {
   CheckCircle2,
   LayoutDashboard,
   Upload,
+  Pencil,
 } from "lucide-react";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { CERTIFICATES, BADGES } from "@/data/portfolioData";
+import { CERTIFICATES, BADGES, EXPERIENCES } from "@/data/portfolioData";
 
 type TabKey = "overview" | "experience" | "projects" | "certificates" | "badges" | "messages" | "setup";
 
@@ -31,6 +32,7 @@ interface ExperienceRow {
   organization: string;
   period: string;
   employment_type: string;
+  highlights: string[];
   is_active: boolean;
 }
 
@@ -59,40 +61,15 @@ interface MessageRow {
   created_at: string;
 }
 
-const DEFAULT_EXPERIENCES: ExperienceRow[] = [
-  {
-    id: "1",
-    role: "Network Operations Center Engineer",
-    organization: "Cloud Omnium Ltd.",
-    period: "Nov 2026 – Present",
-    employment_type: "On-site, Full-time",
-    is_active: true,
-  },
-  {
-    id: "2",
-    role: "Security Researcher",
-    organization: "HackerOne & Bugcrowd",
-    period: "Jan 2025 – Present",
-    employment_type: "Remote, Part-time",
-    is_active: true,
-  },
-  {
-    id: "3",
-    role: "Network & Infrastructure Engineer",
-    organization: "Sasthotech",
-    period: "Jul 2026 – Oct 2026",
-    employment_type: "On-site, Full-time",
-    is_active: false,
-  },
-  {
-    id: "4",
-    role: "Junior Cybersecurity Engineer",
-    organization: "Aspire Tech Services and Solutions Corp. (USA)",
-    period: "Oct 2025 – Jul 2026",
-    employment_type: "Remote, Full-time",
-    is_active: false,
-  },
-];
+const DEFAULT_EXPERIENCES: ExperienceRow[] = EXPERIENCES.map((e) => ({
+  id: e.id,
+  role: e.role,
+  organization: e.organization,
+  period: e.period,
+  employment_type: e.type,
+  highlights: e.highlights,
+  is_active: e.active,
+}));
 
 const DEFAULT_PROJECTS: ProjectRow[] = [
   {
@@ -166,7 +143,8 @@ export default function AdminDashboardPage() {
   const [messages, setMessages] = useState<MessageRow[]>(DEFAULT_MESSAGES);
 
   // Quick-add form states
-  const [newExp, setNewExp] = useState({ role: "", organization: "", period: "", employment_type: "Full-time" });
+  const [newExp, setNewExp] = useState({ role: "", organization: "", period: "", employment_type: "Full-time", highlightsText: "" });
+  const [editingExpId, setEditingExpId] = useState<string | null>(null);
   const [newProj, setNewProj] = useState({ title: "", tag: "", description: "", tech: "" });
   const [newCert, setNewCert] = useState({ title: "", issuer: "", image_url: "" });
   const [newBadge, setNewBadge] = useState({ title: "", issuer: "", image_url: "" });
@@ -292,16 +270,61 @@ export default function AdminDashboardPage() {
 
   const addExperience = async (e: React.FormEvent) => {
     e.preventDefault();
+    const highlights = newExp.highlightsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const supabase = createSupabaseBrowserClient();
+
+    if (editingExpId) {
+      if (supabase) {
+        const { error } = await supabase
+          .from("experiences")
+          .update({
+            role: newExp.role,
+            organization: newExp.organization,
+            period: newExp.period,
+            employment_type: newExp.employment_type,
+            highlights,
+          })
+          .eq("id", editingExpId);
+        if (error) {
+          notify(`Error: ${error.message}`);
+          return;
+        }
+      }
+
+      setExperiences((prev) =>
+        prev.map((x) =>
+          x.id === editingExpId
+            ? {
+                ...x,
+                role: newExp.role,
+                organization: newExp.organization,
+                period: newExp.period,
+                employment_type: newExp.employment_type,
+                highlights,
+              }
+            : x
+        )
+      );
+      setEditingExpId(null);
+      setNewExp({ role: "", organization: "", period: "", employment_type: "Full-time", highlightsText: "" });
+      notify("Experience updated.");
+      return;
+    }
+
     const entry: ExperienceRow = {
       id: crypto.randomUUID(),
       role: newExp.role,
       organization: newExp.organization,
       period: newExp.period,
       employment_type: newExp.employment_type,
+      highlights,
       is_active: false,
     };
 
-    const supabase = createSupabaseBrowserClient();
     if (supabase) {
       const { data, error } = await supabase
         .from("experiences")
@@ -310,6 +333,7 @@ export default function AdminDashboardPage() {
           organization: entry.organization,
           period: entry.period,
           employment_type: entry.employment_type,
+          highlights: entry.highlights,
           is_active: false,
         })
         .select()
@@ -322,8 +346,19 @@ export default function AdminDashboardPage() {
     }
 
     setExperiences((prev) => [entry, ...prev]);
-    setNewExp({ role: "", organization: "", period: "", employment_type: "Full-time" });
+    setNewExp({ role: "", organization: "", period: "", employment_type: "Full-time", highlightsText: "" });
     notify("Experience added.");
+  };
+
+  const startEditExperience = (exp: ExperienceRow) => {
+    setEditingExpId(exp.id);
+    setNewExp({
+      role: exp.role,
+      organization: exp.organization,
+      period: exp.period,
+      employment_type: exp.employment_type,
+      highlightsText: (exp.highlights || []).join("\n"),
+    });
   };
 
   const deleteExperience = async (id: string) => {
@@ -559,9 +594,24 @@ export default function AdminDashboardPage() {
           {activeTab === "experience" && (
             <div className="space-y-6">
               <form onSubmit={addExperience} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-emerald-600" /> Add Experience
-                </h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-emerald-600" />
+                    {editingExpId ? "Edit Experience" : "Add Experience"}
+                  </h2>
+                  {editingExpId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingExpId(null);
+                        setNewExp({ role: "", organization: "", period: "", employment_type: "Full-time", highlightsText: "" });
+                      }}
+                      className="text-xs font-mono text-slate-500 hover:text-slate-900"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     required
@@ -592,21 +642,53 @@ export default function AdminDashboardPage() {
                     className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
                   />
                 </div>
+                <textarea
+                  rows={3}
+                  placeholder={"Description / Responsibilities (one bullet point per line)\ne.g.\nMonitor network infrastructure and uptime.\nPerform incident handling and L2/L3 support."}
+                  value={newExp.highlightsText}
+                  onChange={(e) => setNewExp({ ...newExp, highlightsText: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                />
                 <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
-                  Save Experience
+                  {editingExpId ? "Update Experience" : "Save Experience"}
                 </button>
               </form>
 
               <div className="space-y-3">
                 {experiences.map((exp) => (
-                  <div key={exp.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="font-semibold text-slate-900 text-sm">{exp.role}</div>
-                      <div className="text-xs text-slate-500">{exp.organization} · {exp.period} · {exp.employment_type}</div>
+                  <div key={exp.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-start justify-between gap-4">
+                    <div className="space-y-2 flex-1">
+                      <div>
+                        <div className="font-semibold text-slate-900 text-sm">{exp.role}</div>
+                        <div className="text-xs text-slate-500">{exp.organization} · {exp.period} · {exp.employment_type}</div>
+                      </div>
+                      {exp.highlights && exp.highlights.length > 0 && (
+                        <ul className="space-y-1">
+                          {exp.highlights.map((h, idx) => (
+                            <li key={idx} className="text-xs text-slate-600 flex items-start gap-1.5">
+                              <span className="text-emerald-600 mt-0.5">▸</span>
+                              <span>{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                    <button onClick={() => deleteExperience(exp.id)} className="p-2 text-slate-400 hover:text-red-600">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => startEditExperience(exp)}
+                        title="Edit experience"
+                        className="p-2 text-slate-400 hover:text-emerald-600"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => deleteExperience(exp.id)}
+                        title="Delete experience"
+                        className="p-2 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
