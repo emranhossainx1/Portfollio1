@@ -1,0 +1,637 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Shield,
+  Briefcase,
+  FolderGit2,
+  Award,
+  ShieldCheck,
+  Mail,
+  Database,
+  LogOut,
+  Plus,
+  Trash2,
+  ExternalLink,
+  CheckCircle2,
+  LayoutDashboard,
+} from "lucide-react";
+import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+
+type TabKey = "overview" | "experience" | "projects" | "certificates" | "badges" | "messages" | "setup";
+
+interface ExperienceRow {
+  id: string;
+  role: string;
+  organization: string;
+  period: string;
+  employment_type: string;
+  is_active: boolean;
+}
+
+interface ProjectRow {
+  id: string;
+  title: string;
+  tag: string;
+  description: string;
+  tech: string[];
+}
+
+interface CertRow {
+  id: string;
+  title: string;
+  issuer: string;
+  image_url: string;
+}
+
+interface MessageRow {
+  id: string;
+  name: string;
+  email: string;
+  inquiry_type: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+const DEFAULT_EXPERIENCES: ExperienceRow[] = [
+  {
+    id: "1",
+    role: "Network Operations Center Engineer",
+    organization: "Cloud Omnium Ltd.",
+    period: "Nov 2026 – Present",
+    employment_type: "On-site, Full-time",
+    is_active: true,
+  },
+  {
+    id: "2",
+    role: "Security Researcher",
+    organization: "HackerOne & Bugcrowd",
+    period: "Jan 2025 – Present",
+    employment_type: "Remote, Part-time",
+    is_active: true,
+  },
+  {
+    id: "3",
+    role: "Network & Infrastructure Engineer",
+    organization: "Sasthotech",
+    period: "Jul 2026 – Oct 2026",
+    employment_type: "On-site, Full-time",
+    is_active: false,
+  },
+  {
+    id: "4",
+    role: "Junior Cybersecurity Engineer",
+    organization: "Aspire Tech Services and Solutions Corp. (USA)",
+    period: "Oct 2025 – Jul 2026",
+    employment_type: "Remote, Full-time",
+    is_active: false,
+  },
+];
+
+const DEFAULT_PROJECTS: ProjectRow[] = [
+  {
+    id: "1",
+    title: "Enterprise VAPT Scanner",
+    tag: "Cybersecurity Automation",
+    description: "Automated vulnerability assessment system for enterprise security testing.",
+    tech: ["Python", "Vulnerability Assessment", "Security Automation"],
+  },
+  {
+    id: "2",
+    title: "Intelligent Port Scanner",
+    tag: "Network Reconnaissance",
+    description: "Network scanning tool to identify open ports and active services.",
+    tech: ["TCP/IP", "Socket Programming", "Linux"],
+  },
+  {
+    id: "3",
+    title: "Desktop Diagnostics",
+    tag: "System Telemetry & Security",
+    description: "System utility for monitoring device health, performance logs, and security risks.",
+    tech: ["OS Internals", "Windows/Linux", "Diagnostics"],
+  },
+  {
+    id: "4",
+    title: "GamifyCode",
+    tag: "Interactive EdTech Web App",
+    description: "Web application for teaching children coding through interactive challenges.",
+    tech: ["Full-Stack Web", "Interactive UI", "Gamification"],
+  },
+];
+
+const DEFAULT_MESSAGES: MessageRow[] = [
+  {
+    id: "1",
+    name: "Sample Security Inquiry",
+    email: "client@example.com",
+    inquiry_type: "VAPT Audit",
+    message: "Messages submitted through your portfolio contact form will appear here once Supabase is connected.",
+    is_read: false,
+    created_at: "2026-12-30",
+  },
+];
+
+export default function AdminDashboardPage() {
+  const router = useRouter();
+  const supabaseReady = isSupabaseConfigured();
+
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const [experiences, setExperiences] = useState<ExperienceRow[]>(DEFAULT_EXPERIENCES);
+  const [projects, setProjects] = useState<ProjectRow[]>(DEFAULT_PROJECTS);
+  const [certs, setCerts] = useState<CertRow[]>([
+    { id: "1", title: "Google Cybersecurity Professional Certificate", issuer: "Google / Coursera", image_url: "/certificates/Screenshot%202026-11-26%20235049.png" },
+    { id: "2", title: "Introduction to Critical Infrastructure Protection (ICIP)", issuer: "OPSWAT Academy", image_url: "/certificates/Screenshot%202026-11-27%20002338.png" },
+  ]);
+  const [badges, setBadges] = useState<CertRow[]>([
+    { id: "1", title: "Google Cybersecurity Certificate", issuer: "Google / Coursera", image_url: "/badges/google-cybersecurity-professional-certificate-v2.png" },
+    { id: "2", title: "Networking Basics", issuer: "Cisco Networking Academy", image_url: "/badges/networking-basics.png" },
+  ]);
+  const [messages, setMessages] = useState<MessageRow[]>(DEFAULT_MESSAGES);
+
+  // Quick-add form states
+  const [newExp, setNewExp] = useState({ role: "", organization: "", period: "", employment_type: "Full-time" });
+  const [newProj, setNewProj] = useState({ title: "", tag: "", description: "", tech: "" });
+  const [newCert, setNewCert] = useState({ title: "", issuer: "", image_url: "" });
+
+  const notify = (msg: string) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(null), 3000);
+  };
+
+  const loadSupabaseData = useCallback(async () => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user) {
+      router.push("/admin/login");
+      return;
+    }
+    setUserEmail(authData.user.email ?? "Admin");
+
+    const [expRes, projRes, certRes, badgeRes, msgRes] = await Promise.all([
+      supabase.from("experiences").select("*").order("sort_order", { ascending: true }),
+      supabase.from("projects").select("*").order("sort_order", { ascending: true }),
+      supabase.from("certificates").select("*").order("sort_order", { ascending: true }),
+      supabase.from("badges").select("*").order("sort_order", { ascending: true }),
+      supabase.from("contact_messages").select("*").order("created_at", { ascending: false }),
+    ]);
+
+    if (expRes.data && expRes.data.length > 0) setExperiences(expRes.data as ExperienceRow[]);
+    if (projRes.data && projRes.data.length > 0) setProjects(projRes.data as ProjectRow[]);
+    if (certRes.data && certRes.data.length > 0) setCerts(certRes.data as CertRow[]);
+    if (badgeRes.data && badgeRes.data.length > 0) setBadges(badgeRes.data as CertRow[]);
+    if (msgRes.data && msgRes.data.length > 0) setMessages(msgRes.data as MessageRow[]);
+  }, [router]);
+
+  useEffect(() => {
+    if (!supabaseReady) return;
+    const timer = setTimeout(() => {
+      void loadSupabaseData();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [supabaseReady, loadSupabaseData]);
+
+  const handleLogout = async () => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut();
+    router.push("/admin/login");
+  };
+
+  const addExperience = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const entry: ExperienceRow = {
+      id: String(Date.now()),
+      role: newExp.role,
+      organization: newExp.organization,
+      period: newExp.period,
+      employment_type: newExp.employment_type,
+      is_active: false,
+    };
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("experiences")
+        .insert({
+          role: entry.role,
+          organization: entry.organization,
+          period: entry.period,
+          employment_type: entry.employment_type,
+          is_active: false,
+        })
+        .select()
+        .single();
+      if (error) {
+        notify(`Error: ${error.message}`);
+        return;
+      }
+      if (data) entry.id = data.id;
+    }
+
+    setExperiences((prev) => [entry, ...prev]);
+    setNewExp({ role: "", organization: "", period: "", employment_type: "Full-time" });
+    notify("Experience added.");
+  };
+
+  const deleteExperience = async (id: string) => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.from("experiences").delete().eq("id", id);
+    setExperiences((prev) => prev.filter((x) => x.id !== id));
+    notify("Experience removed.");
+  };
+
+  const addProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const techList = newProj.tech.split(",").map((s) => s.trim()).filter(Boolean);
+    const entry: ProjectRow = {
+      id: String(Date.now()),
+      title: newProj.title,
+      tag: newProj.tag,
+      description: newProj.description,
+      tech: techList,
+    };
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("projects")
+        .insert({
+          title: entry.title,
+          tag: entry.tag,
+          description: entry.description,
+          tech: entry.tech,
+        })
+        .select()
+        .single();
+      if (error) {
+        notify(`Error: ${error.message}`);
+        return;
+      }
+      if (data) entry.id = data.id;
+    }
+
+    setProjects((prev) => [entry, ...prev]);
+    setNewProj({ title: "", tag: "", description: "", tech: "" });
+    notify("Project added.");
+  };
+
+  const deleteProject = async (id: string) => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.from("projects").delete().eq("id", id);
+    setProjects((prev) => prev.filter((x) => x.id !== id));
+    notify("Project removed.");
+  };
+
+  const addCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const entry: CertRow = {
+      id: String(Date.now()),
+      title: newCert.title,
+      issuer: newCert.issuer,
+      image_url: newCert.image_url || "/certificates/Screenshot%202026-11-26%20235049.png",
+    };
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("certificates")
+        .insert({
+          title: entry.title,
+          issuer: entry.issuer,
+          image_url: entry.image_url,
+        })
+        .select()
+        .single();
+      if (error) {
+        notify(`Error: ${error.message}`);
+        return;
+      }
+      if (data) entry.id = data.id;
+    }
+
+    setCerts((prev) => [entry, ...prev]);
+    setNewCert({ title: "", issuer: "", image_url: "" });
+    notify("Certificate added.");
+  };
+
+  const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
+    { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "experience", label: "Experience", icon: Briefcase },
+    { key: "projects", label: "Projects", icon: FolderGit2 },
+    { key: "certificates", label: "Certificates", icon: Award },
+    { key: "badges", label: "Badges", icon: ShieldCheck },
+    { key: "messages", label: "Messages", icon: Mail },
+    { key: "setup", label: "Supabase Setup", icon: Database },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+            <Shield className="w-5 h-5 text-emerald-600" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-slate-900" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+              Portfolio Admin Console
+            </h1>
+            <p className="text-[11px] font-mono text-slate-500">
+              {supabaseReady ? `CONNECTED: ${userEmail || "SUPABASE"}` : "LOCAL PREVIEW MODE (ADD SUPABASE ENV TO SYNC)"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-emerald-500/40 hover:text-emerald-700 transition-colors"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            View Live Site
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            {supabaseReady ? "Sign Out" : "Login Page"}
+          </button>
+        </div>
+      </header>
+
+      {/* Toast Notification */}
+      {statusMsg && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-lg">
+          <CheckCircle2 className="w-4 h-4" />
+          {statusMsg}
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Sidebar */}
+        <aside className="lg:col-span-3 space-y-1.5">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                activeTab === key
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "bg-white border border-slate-200 text-slate-700 hover:border-emerald-500/40"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </button>
+          ))}
+        </aside>
+
+        {/* Main Content Area */}
+        <main className="lg:col-span-9 space-y-6">
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {[
+                  { label: "Experiences", value: experiences.length, color: "text-emerald-600" },
+                  { label: "Projects", value: projects.length, color: "text-cyan-600" },
+                  { label: "Certificates", value: 34, color: "text-violet-600" },
+                  { label: "Messages", value: messages.length, color: "text-emerald-600" },
+                ].map((stat, i) => (
+                  <div key={i} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <div className="text-xs font-mono text-slate-500 uppercase">{stat.label}</div>
+                    <div className={`text-2xl font-bold mt-1 ${stat.color}`}>{stat.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+                <h2 className="text-lg font-bold text-slate-900">Backend Status (Supabase + GitHub + Vercel)</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {supabaseReady
+                    ? "Supabase is connected via NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY. Changes you make here sync directly to your database."
+                    : "Supabase environment variables are not configured yet. Right now you are viewing the Admin Panel in Local Preview Mode. Open the 'Supabase Setup' tab on the left to connect your project (leskwotglakcxpvqyuba)."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "experience" && (
+            <div className="space-y-6">
+              <form onSubmit={addExperience} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-emerald-600" /> Add Experience
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    required
+                    placeholder="Role (e.g. NOC Engineer)"
+                    value={newExp.role}
+                    onChange={(e) => setNewExp({ ...newExp, role: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Organization"
+                    value={newExp.organization}
+                    onChange={(e) => setNewExp({ ...newExp, organization: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Period (e.g. Nov 2026 – Present)"
+                    value={newExp.period}
+                    onChange={(e) => setNewExp({ ...newExp, period: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Type (e.g. On-site, Full-time)"
+                    value={newExp.employment_type}
+                    onChange={(e) => setNewExp({ ...newExp, employment_type: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                </div>
+                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                  Save Experience
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {experiences.map((exp) => (
+                  <div key={exp.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-semibold text-slate-900 text-sm">{exp.role}</div>
+                      <div className="text-xs text-slate-500">{exp.organization} · {exp.period} · {exp.employment_type}</div>
+                    </div>
+                    <button onClick={() => deleteExperience(exp.id)} className="p-2 text-slate-400 hover:text-red-600">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "projects" && (
+            <div className="space-y-6">
+              <form onSubmit={addProject} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-emerald-600" /> Add Project
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    required
+                    placeholder="Project Title"
+                    value={newProj.title}
+                    onChange={(e) => setNewProj({ ...newProj, title: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Category Tag"
+                    value={newProj.tag}
+                    onChange={(e) => setNewProj({ ...newProj, tag: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                </div>
+                <textarea
+                  required
+                  rows={2}
+                  placeholder="Project Description"
+                  value={newProj.description}
+                  onChange={(e) => setNewProj({ ...newProj, description: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                />
+                <input
+                  placeholder="Tech Stack (comma separated, e.g. Python, Linux)"
+                  value={newProj.tech}
+                  onChange={(e) => setNewProj({ ...newProj, tech: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                />
+                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                  Save Project
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {projects.map((p) => (
+                  <div key={p.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-semibold text-slate-900 text-sm">{p.title} <span className="text-xs font-mono text-emerald-600 ml-2">{p.tag}</span></div>
+                      <div className="text-xs text-slate-500 mt-0.5">{p.description}</div>
+                    </div>
+                    <button onClick={() => deleteProject(p.id)} className="p-2 text-slate-400 hover:text-red-600">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "certificates" && (
+            <div className="space-y-6">
+              <form onSubmit={addCertificate} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-emerald-600" /> Add Certificate
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    required
+                    placeholder="Certificate Title"
+                    value={newCert.title}
+                    onChange={(e) => setNewCert({ ...newCert, title: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Issuer (e.g. Google / Coursera)"
+                    value={newCert.issuer}
+                    onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    placeholder="Image URL"
+                    value={newCert.image_url}
+                    onChange={(e) => setNewCert({ ...newCert, image_url: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                </div>
+                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                  Save Certificate
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {certs.map((c) => (
+                  <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4">
+                    <div className="font-semibold text-sm text-slate-900">{c.title}</div>
+                    <div className="text-xs font-mono text-slate-500 mt-0.5">{c.issuer}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "badges" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {badges.map((b) => (
+                <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-4">
+                  <div className="font-semibold text-sm text-slate-900">{b.title}</div>
+                  <div className="text-xs font-mono text-slate-500 mt-0.5">{b.issuer}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === "messages" && (
+            <div className="space-y-3">
+              {messages.map((m) => (
+                <div key={m.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="font-semibold text-slate-900 text-sm">
+                      {m.name} <span className="text-xs font-mono text-slate-500 ml-2">({m.email})</span>
+                    </div>
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {m.inquiry_type}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-600">{m.message}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === "setup" && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <h2 className="text-lg font-bold text-slate-900">Connect Your Supabase Backend</h2>
+              <ol className="list-decimal list-inside space-y-2 text-sm text-slate-600">
+                <li>
+                  Open your Supabase SQL Editor and run the schema in <code>supabase/schema.sql</code>.
+                </li>
+                <li>
+                  In Supabase → <strong>Authentication → Users</strong>, create your admin email &amp; password.
+                </li>
+                <li>
+                  Add these environment variables to <code>.env.local</code> (and Vercel Project Settings):
+                  <pre className="mt-2 p-3 rounded-xl bg-slate-900 text-emerald-400 text-xs font-mono overflow-x-auto">
+{`NEXT_PUBLIC_SUPABASE_URL=https://leskwotglakcxpvqyuba.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key_here`}
+                  </pre>
+                </li>
+              </ol>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

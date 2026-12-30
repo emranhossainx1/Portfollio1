@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Shield } from "lucide-react";
 
 export default function Footer() {
@@ -26,15 +27,18 @@ export default function Footer() {
           </div>
 
           <div className="flex items-center gap-4 text-xs text-slate-600">
-            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
+            <a href="https://www.linkedin.com/in/emranhossainx1/" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
               LinkedIn
             </a>
-            <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
+            <a href="https://github.com/emranhossainx1" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
               GitHub
             </a>
-            <a href="https://tryhackme.com" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
+            <a href="https://tryhackme.com/p/3mr4n" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
               TryHackMe
             </a>
+            <Link href="/admin" className="font-mono text-emerald-700 hover:text-emerald-600 transition-colors">
+              Admin
+            </Link>
           </div>
         </div>
       </div>

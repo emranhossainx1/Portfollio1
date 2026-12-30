@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { ShieldCheck, X, Maximize2 } from "lucide-react";
@@ -99,10 +100,12 @@ function BadgeMarqueeRow({
           >
             {/* Badge Image Container */}
             <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100/90 border border-slate-200/80 flex items-center justify-center p-4">
-              <img
+              <Image
                 src={badge.src}
                 alt={badge.title}
-                loading="lazy"
+                width={220}
+                height={165}
+                unoptimized
                 className="max-h-full max-w-full object-contain group-hover:scale-110 transition-transform duration-500 drop-shadow-[0_4px_12px_rgba(15,23,42,0.12)]"
               />
               <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -190,10 +193,13 @@ export default function BadgesSection() {
                 </button>
               </div>
               <div className="rounded-xl bg-slate-100 border border-slate-200 p-6 mb-4 flex items-center justify-center">
-                <img
+                <Image
                   src={selected.src}
                   alt={selected.title}
-                  className="max-h-64 object-contain drop-shadow-[0_6px_18px_rgba(15,23,42,0.12)]"
+                  width={400}
+                  height={300}
+                  unoptimized
+                  className="max-h-64 w-auto object-contain drop-shadow-[0_6px_18px_rgba(15,23,42,0.12)]"
                 />
               </div>
               <h3 className="text-lg font-bold text-slate-900">{selected.title}</h3>

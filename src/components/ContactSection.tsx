@@ -7,6 +7,7 @@ import {
   Mail, Phone, MapPin, Clock, Send, CheckCircle2, Copy,
   ExternalLink, Link2, Globe
 } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const INQUIRY_TYPES = [
   "VAPT Audit",
@@ -32,16 +33,26 @@ export default function ContactSection() {
     setTimeout(() => setCopied(null), 2000);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    // Simulate send
-    setTimeout(() => {
-      setSending(false);
-      setSent(true);
-      setTimeout(() => setSent(false), 3000);
-      setFormData({ name: "", email: "", inquiry: "", message: "" });
-    }, 2000);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.from("contact_messages").insert({
+        name: formData.name,
+        email: formData.email,
+        inquiry_type: formData.inquiry,
+        message: formData.message,
+      });
+    } else {
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+
+    setSending(false);
+    setSent(true);
+    setTimeout(() => setSent(false), 3000);
+    setFormData({ name: "", email: "", inquiry: "", message: "" });
   };
 
   return (
@@ -125,9 +136,9 @@ export default function ContactSection() {
             {/* Socials */}
             <div className="flex gap-3 pt-2">
               {[
-                { icon: Link2, label: "LinkedIn", href: "https://linkedin.com", color: "hover:text-blue-600 hover:border-blue-500/40" },
-                { icon: Globe, label: "GitHub", href: "https://github.com", color: "hover:text-slate-900 hover:border-slate-400" },
-                { icon: ExternalLink, label: "TryHackMe", href: "https://tryhackme.com", color: "hover:text-emerald-700 hover:border-emerald-500/40" },
+                { icon: Link2, label: "LinkedIn", href: "https://www.linkedin.com/in/emranhossainx1/", color: "hover:text-blue-600 hover:border-blue-500/40" },
+                { icon: Globe, label: "GitHub", href: "https://github.com/emranhossainx1", color: "hover:text-slate-900 hover:border-slate-400" },
+                { icon: ExternalLink, label: "TryHackMe", href: "https://tryhackme.com/p/3mr4n", color: "hover:text-emerald-700 hover:border-emerald-500/40" },
               ].map(({ icon: Icon, label, href, color }) => (
                 <a
                   key={label}

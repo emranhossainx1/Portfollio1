@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import {
   Shield,
@@ -101,9 +102,12 @@ export default function HeroSection() {
           style={{ x: portraitMoveX, y: portraitMoveY }}
           className="relative z-10 w-[92%] sm:w-[78%] lg:w-[92%] max-w-[780px] flex items-end justify-center lg:mr-4 xl:mr-10"
         >
-          <img
+          <Image
             src="/emran-portrait.png"
             alt="MD. Emran Hossain"
+            width={615}
+            height={406}
+            priority
             className="w-full h-auto max-h-[84vh] object-contain object-bottom opacity-35 sm:opacity-45 lg:opacity-90 drop-shadow-[0_18px_40px_rgba(15,23,42,0.16)]"
           />
         </motion.div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { Award, X, Maximize2 } from "lucide-react";
@@ -91,11 +92,13 @@ function CertificateMarqueeRow({
           >
             {/* Image Container */}
             <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80">
-              <img
+              <Image
                 src={cert.src}
                 alt={cert.title}
-                loading="lazy"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                fill
+                sizes="300px"
+                unoptimized
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end p-2.5">
                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/95 border border-emerald-500/30 text-[10px] font-mono text-emerald-700 shadow-sm">
@@ -189,9 +192,12 @@ export default function CertificatesSection() {
                 </button>
               </div>
               <div className="rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                <img
+                <Image
                   src={selected.src}
                   alt={selected.title}
+                  width={1200}
+                  height={800}
+                  unoptimized
                   className="w-full max-h-[75vh] object-contain mx-auto"
                 />
               </div>
