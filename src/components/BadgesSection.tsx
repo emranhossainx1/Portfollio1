@@ -5,64 +5,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { ShieldCheck, X, Maximize2 } from "lucide-react";
-
-interface BadgeItem {
-  id: number;
-  src: string;
-  title: string;
-  issuer: string;
-}
-
-const BADGES: BadgeItem[] = [
-  {
-    id: 1,
-    src: `/badges/${encodeURIComponent("google-cybersecurity-professional-certificate-v2.png")}`,
-    title: "Google Cybersecurity Certificate",
-    issuer: "Google / Coursera",
-  },
-  {
-    id: 2,
-    src: `/badges/${encodeURIComponent("opswat-introduction-to-critical-infrastructure-protection-icip.png")}`,
-    title: "Introduction to Critical Infrastructure Protection (ICIP)",
-    issuer: "OPSWAT Academy",
-  },
-  {
-    id: 3,
-    src: `/badges/${encodeURIComponent("cybersecurity-fundamentals (1).png")}`,
-    title: "Cybersecurity Fundamentals",
-    issuer: "IBM SkillsBuild",
-  },
-  {
-    id: 4,
-    src: `/badges/${encodeURIComponent("cybersecurity-fundamentals (2).png")}`,
-    title: "Cybersecurity Fundamentals",
-    issuer: "IBM SkillsBuild",
-  },
-  {
-    id: 5,
-    src: `/badges/${encodeURIComponent("introduction-to-cybersecurity.png")}`,
-    title: "Introduction to Cybersecurity",
-    issuer: "Cisco Networking Academy",
-  },
-  {
-    id: 6,
-    src: `/badges/${encodeURIComponent("networking-basics.png")}`,
-    title: "Networking Basics",
-    issuer: "Cisco Networking Academy",
-  },
-  {
-    id: 7,
-    src: `/badges/${encodeURIComponent("securing-api-servers-2-hours.png")}`,
-    title: "Securing API Servers",
-    issuer: "APIsec University",
-  },
-  {
-    id: 8,
-    src: `/badges/${encodeURIComponent("google-prompting-essentials.1.png")}`,
-    title: "Google Prompting Essentials",
-    issuer: "Google / Coursera",
-  },
-];
+import { BADGES, type CredentialAssetItem as BadgeItem } from "@/data/portfolioData";
 
 const ROW_1 = BADGES.slice(0, 4);
 const ROW_2 = BADGES.slice(4, 8);

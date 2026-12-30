@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Shield,
   Briefcase,
@@ -19,6 +20,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { CERTIFICATES, BADGES } from "@/data/portfolioData";
 
 type TabKey = "overview" | "experience" | "projects" | "certificates" | "badges" | "messages" | "setup";
 
@@ -144,20 +146,29 @@ export default function AdminDashboardPage() {
 
   const [experiences, setExperiences] = useState<ExperienceRow[]>(DEFAULT_EXPERIENCES);
   const [projects, setProjects] = useState<ProjectRow[]>(DEFAULT_PROJECTS);
-  const [certs, setCerts] = useState<CertRow[]>([
-    { id: "1", title: "Google Cybersecurity Professional Certificate", issuer: "Google / Coursera", image_url: "/certificates/Screenshot%202026-11-26%20235049.png" },
-    { id: "2", title: "Introduction to Critical Infrastructure Protection (ICIP)", issuer: "OPSWAT Academy", image_url: "/certificates/Screenshot%202026-11-27%20002338.png" },
-  ]);
-  const [badges, setBadges] = useState<CertRow[]>([
-    { id: "1", title: "Google Cybersecurity Certificate", issuer: "Google / Coursera", image_url: "/badges/google-cybersecurity-professional-certificate-v2.png" },
-    { id: "2", title: "Networking Basics", issuer: "Cisco Networking Academy", image_url: "/badges/networking-basics.png" },
-  ]);
+  const [certs, setCerts] = useState<CertRow[]>(() =>
+    CERTIFICATES.map((c) => ({
+      id: String(c.id),
+      title: c.title,
+      issuer: c.issuer,
+      image_url: c.src,
+    }))
+  );
+  const [badges, setBadges] = useState<CertRow[]>(() =>
+    BADGES.map((b) => ({
+      id: String(b.id),
+      title: b.title,
+      issuer: b.issuer,
+      image_url: b.src,
+    }))
+  );
   const [messages, setMessages] = useState<MessageRow[]>(DEFAULT_MESSAGES);
 
   // Quick-add form states
   const [newExp, setNewExp] = useState({ role: "", organization: "", period: "", employment_type: "Full-time" });
   const [newProj, setNewProj] = useState({ title: "", tag: "", description: "", tech: "" });
   const [newCert, setNewCert] = useState({ title: "", issuer: "", image_url: "" });
+  const [newBadge, setNewBadge] = useState({ title: "", issuer: "", image_url: "" });
 
   const notify = (msg: string) => {
     setStatusMsg(msg);
@@ -321,6 +332,52 @@ export default function AdminDashboardPage() {
     notify("Certificate added.");
   };
 
+  const deleteCertificate = async (id: string) => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.from("certificates").delete().eq("id", id);
+    setCerts((prev) => prev.filter((x) => x.id !== id));
+    notify("Certificate removed.");
+  };
+
+  const addBadge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const entry: CertRow = {
+      id: String(Date.now()),
+      title: newBadge.title,
+      issuer: newBadge.issuer,
+      image_url: newBadge.image_url || "/badges/google-cybersecurity-professional-certificate-v2.png",
+    };
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("badges")
+        .insert({
+          title: entry.title,
+          issuer: entry.issuer,
+          image_url: entry.image_url,
+        })
+        .select()
+        .single();
+      if (error) {
+        notify(`Error: ${error.message}`);
+        return;
+      }
+      if (data) entry.id = data.id;
+    }
+
+    setBadges((prev) => [entry, ...prev]);
+    setNewBadge({ title: "", issuer: "", image_url: "" });
+    notify("Badge added.");
+  };
+
+  const deleteBadge = async (id: string) => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.from("badges").delete().eq("id", id);
+    setBadges((prev) => prev.filter((x) => x.id !== id));
+    notify("Badge removed.");
+  };
+
   const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
     { key: "experience", label: "Experience", icon: Briefcase },
@@ -398,11 +455,12 @@ export default function AdminDashboardPage() {
         <main className="lg:col-span-9 space-y-6">
           {activeTab === "overview" && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                 {[
                   { label: "Experiences", value: experiences.length, color: "text-emerald-600" },
                   { label: "Projects", value: projects.length, color: "text-cyan-600" },
-                  { label: "Certificates", value: 34, color: "text-violet-600" },
+                  { label: "Certificates", value: certs.length, color: "text-violet-600" },
+                  { label: "Badges", value: badges.length, color: "text-cyan-600" },
                   { label: "Messages", value: messages.length, color: "text-emerald-600" },
                 ].map((stat, i) => (
                   <div key={i} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
@@ -572,9 +630,24 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {certs.map((c) => (
-                  <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4">
-                    <div className="font-semibold text-sm text-slate-900">{c.title}</div>
-                    <div className="text-xs font-mono text-slate-500 mt-0.5">{c.issuer}</div>
+                  <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-3.5 flex items-center gap-3.5">
+                    <div className="relative w-20 h-14 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                      <Image
+                        src={c.image_url}
+                        alt={c.title}
+                        fill
+                        sizes="80px"
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-sm text-slate-900 truncate">{c.title}</div>
+                      <div className="text-xs font-mono text-slate-500 mt-0.5 truncate">{c.issuer}</div>
+                    </div>
+                    <button onClick={() => deleteCertificate(c.id)} className="p-2 text-slate-400 hover:text-red-600 shrink-0">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -582,13 +655,61 @@ export default function AdminDashboardPage() {
           )}
 
           {activeTab === "badges" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {badges.map((b) => (
-                <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-4">
-                  <div className="font-semibold text-sm text-slate-900">{b.title}</div>
-                  <div className="text-xs font-mono text-slate-500 mt-0.5">{b.issuer}</div>
+            <div className="space-y-6">
+              <form onSubmit={addBadge} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-emerald-600" /> Add Badge
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    required
+                    placeholder="Badge Title"
+                    value={newBadge.title}
+                    onChange={(e) => setNewBadge({ ...newBadge, title: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Issuer (e.g. Cisco / IBM)"
+                    value={newBadge.issuer}
+                    onChange={(e) => setNewBadge({ ...newBadge, issuer: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  <input
+                    placeholder="Image URL"
+                    value={newBadge.image_url}
+                    onChange={(e) => setNewBadge({ ...newBadge, image_url: e.target.value })}
+                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
                 </div>
-              ))}
+                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                  Save Badge
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {badges.map((b) => (
+                  <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-3.5 flex items-center gap-3.5">
+                    <div className="relative w-16 h-14 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center p-1">
+                      <Image
+                        src={b.image_url}
+                        alt={b.title}
+                        width={56}
+                        height={48}
+                        unoptimized
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-sm text-slate-900 truncate">{b.title}</div>
+                      <div className="text-xs font-mono text-slate-500 mt-0.5 truncate">{b.issuer}</div>
+                    </div>
+                    <button onClick={() => deleteBadge(b.id)} className="p-2 text-slate-400 hover:text-red-600 shrink-0">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
