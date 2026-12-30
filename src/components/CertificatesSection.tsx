@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { Award, X, Maximize2 } from "lucide-react";
 import { CERTIFICATES, type CredentialAssetItem as CertItem } from "@/data/portfolioData";
-
-const ROW_1 = CERTIFICATES.slice(0, 17);
-const ROW_2 = CERTIFICATES.slice(17);
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function CertificateMarqueeRow({
   items,
@@ -76,6 +74,31 @@ function CertificateMarqueeRow({
 
 export default function CertificatesSection() {
   const [selected, setSelected] = useState<CertItem | null>(null);
+  const [items, setItems] = useState<CertItem[]>(CERTIFICATES);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase
+      .from("certificates")
+      .select("id, title, issuer, image_url")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const remote: CertItem[] = data.map((d, i) => ({
+            id: 1000 + i,
+            src: d.image_url,
+            title: d.title,
+            issuer: d.issuer,
+          }));
+          setItems([...remote, ...CERTIFICATES]);
+        }
+      });
+  }, []);
+
+  const mid = Math.ceil(items.length / 2);
+  const row1 = items.slice(0, mid);
+  const row2 = items.slice(mid);
 
   return (
     <section id="certificates" className="relative py-24 md:py-32 overflow-hidden">
@@ -85,7 +108,7 @@ export default function CertificatesSection() {
           <span className="w-10 h-1 rounded-full bg-gradient-to-r from-emerald-600 to-cyan-600" />
           <span className="text-xs font-mono text-emerald-700 tracking-wider uppercase flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5" />
-            {CERTIFICATES.length} Verified Certificates
+            {items.length} Verified Certificates
           </span>
         </div>
 
@@ -102,8 +125,8 @@ export default function CertificatesSection() {
         <div className="pointer-events-none absolute inset-y-0 right-0 w-16 md:w-32 bg-gradient-to-l from-[#F8FAFC] to-transparent z-10" />
 
         <div className="space-y-4">
-          <CertificateMarqueeRow items={ROW_1} duration="65s" onSelect={setSelected} />
-          <CertificateMarqueeRow items={ROW_2} reverse duration="70s" onSelect={setSelected} />
+          <CertificateMarqueeRow items={row1} duration="65s" onSelect={setSelected} />
+          <CertificateMarqueeRow items={row2} reverse duration="70s" onSelect={setSelected} />
         </div>
       </div>
 

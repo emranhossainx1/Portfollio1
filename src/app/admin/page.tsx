@@ -18,6 +18,7 @@ import {
   ExternalLink,
   CheckCircle2,
   LayoutDashboard,
+  Upload,
 } from "lucide-react";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { CERTIFICATES, BADGES } from "@/data/portfolioData";
@@ -169,6 +170,80 @@ export default function AdminDashboardPage() {
   const [newProj, setNewProj] = useState({ title: "", tag: "", description: "", tech: "" });
   const [newCert, setNewCert] = useState({ title: "", issuer: "", image_url: "" });
   const [newBadge, setNewBadge] = useState({ title: "", issuer: "", image_url: "" });
+  const [uploadingCert, setUploadingCert] = useState(false);
+  const [uploadingBadge, setUploadingBadge] = useState(false);
+
+  const fileToCompressedDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.onload = () => {
+        const img = new window.Image();
+        img.onerror = () => resolve(String(reader.result));
+        img.onload = () => {
+          const maxW = 1000;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(String(reader.result));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/webp", 0.85));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleImageUpload = async (
+    file: File,
+    folder: "certificates" | "badges"
+  ) => {
+    if (folder === "certificates") setUploadingCert(true);
+    else setUploadingBadge(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const path = `${folder}/${safeName}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("portfolio-assets")
+          .upload(path, file, { upsert: true });
+
+        if (!uploadErr) {
+          const { data: pub } = supabase.storage
+            .from("portfolio-assets")
+            .getPublicUrl(path);
+          if (pub?.publicUrl) {
+            if (folder === "certificates") {
+              setNewCert((prev) => ({ ...prev, image_url: pub.publicUrl }));
+            } else {
+              setNewBadge((prev) => ({ ...prev, image_url: pub.publicUrl }));
+            }
+            notify("Image uploaded to Supabase Storage.");
+            return;
+          }
+        }
+      }
+
+      // Fallback: embed compressed image directly so no URL or bucket setup is required
+      const dataUrl = await fileToCompressedDataUrl(file);
+      if (folder === "certificates") {
+        setNewCert((prev) => ({ ...prev, image_url: dataUrl }));
+      } else {
+        setNewBadge((prev) => ({ ...prev, image_url: dataUrl }));
+      }
+      notify("Image ready to save.");
+    } finally {
+      if (folder === "certificates") setUploadingCert(false);
+      else setUploadingBadge(false);
+    }
+  };
 
   const notify = (msg: string) => {
     setStatusMsg(msg);
@@ -218,7 +293,7 @@ export default function AdminDashboardPage() {
   const addExperience = async (e: React.FormEvent) => {
     e.preventDefault();
     const entry: ExperienceRow = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       role: newExp.role,
       organization: newExp.organization,
       period: newExp.period,
@@ -262,7 +337,7 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     const techList = newProj.tech.split(",").map((s) => s.trim()).filter(Boolean);
     const entry: ProjectRow = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       title: newProj.title,
       tag: newProj.tag,
       description: newProj.description,
@@ -303,7 +378,7 @@ export default function AdminDashboardPage() {
   const addCertificate = async (e: React.FormEvent) => {
     e.preventDefault();
     const entry: CertRow = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       title: newCert.title,
       issuer: newCert.issuer,
       image_url: newCert.image_url || "/certificates/Screenshot%202026-11-26%20235049.png",
@@ -342,7 +417,7 @@ export default function AdminDashboardPage() {
   const addBadge = async (e: React.FormEvent) => {
     e.preventDefault();
     const entry: CertRow = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       title: newBadge.title,
       issuer: newBadge.issuer,
       image_url: newBadge.image_url || "/badges/google-cybersecurity-professional-certificate-v2.png",
@@ -601,7 +676,7 @@ export default function AdminDashboardPage() {
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Plus className="w-4 h-4 text-emerald-600" /> Add Certificate
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     required
                     placeholder="Certificate Title"
@@ -616,14 +691,34 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
                     className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
                   />
-                  <input
-                    placeholder="Image URL"
-                    value={newCert.image_url}
-                    onChange={(e) => setNewCert({ ...newCert, image_url: e.target.value })}
-                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
-                  />
                 </div>
-                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer transition-colors">
+                    <Upload className="w-4 h-4 text-emerald-600" />
+                    {uploadingCert ? "Processing..." : "Choose Photo from Device"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleImageUpload(file, "certificates");
+                      }}
+                    />
+                  </label>
+                  <input
+                    placeholder="Or paste Image URL (optional)"
+                    value={newCert.image_url.startsWith("data:") ? "Uploaded image selected" : newCert.image_url}
+                    onChange={(e) => setNewCert({ ...newCert, image_url: e.target.value })}
+                    className="flex-1 min-w-[200px] px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  {newCert.image_url && (
+                    <div className="relative w-16 h-11 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+                      <Image src={newCert.image_url} alt="Preview" fill sizes="64px" unoptimized className="object-cover" />
+                    </div>
+                  )}
+                </div>
+                <button type="submit" disabled={uploadingCert} className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-50">
                   Save Certificate
                 </button>
               </form>
@@ -660,7 +755,7 @@ export default function AdminDashboardPage() {
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Plus className="w-4 h-4 text-emerald-600" /> Add Badge
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     required
                     placeholder="Badge Title"
@@ -675,14 +770,34 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setNewBadge({ ...newBadge, issuer: e.target.value })}
                     className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
                   />
-                  <input
-                    placeholder="Image URL"
-                    value={newBadge.image_url}
-                    onChange={(e) => setNewBadge({ ...newBadge, image_url: e.target.value })}
-                    className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
-                  />
                 </div>
-                <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer transition-colors">
+                    <Upload className="w-4 h-4 text-cyan-600" />
+                    {uploadingBadge ? "Processing..." : "Choose Photo from Device"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleImageUpload(file, "badges");
+                      }}
+                    />
+                  </label>
+                  <input
+                    placeholder="Or paste Image URL (optional)"
+                    value={newBadge.image_url.startsWith("data:") ? "Uploaded image selected" : newBadge.image_url}
+                    onChange={(e) => setNewBadge({ ...newBadge, image_url: e.target.value })}
+                    className="flex-1 min-w-[200px] px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
+                  />
+                  {newBadge.image_url && (
+                    <div className="relative w-14 h-11 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center p-1">
+                      <Image src={newBadge.image_url} alt="Preview" width={48} height={36} unoptimized className="max-h-full max-w-full object-contain" />
+                    </div>
+                  )}
+                </div>
+                <button type="submit" disabled={uploadingBadge} className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-50">
                   Save Badge
                 </button>
               </form>

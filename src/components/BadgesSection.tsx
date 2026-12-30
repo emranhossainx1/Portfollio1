@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { ShieldCheck, X, Maximize2 } from "lucide-react";
 import { BADGES, type CredentialAssetItem as BadgeItem } from "@/data/portfolioData";
-
-const ROW_1 = BADGES.slice(0, 4);
-const ROW_2 = BADGES.slice(4, 8);
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function BadgeMarqueeRow({
   items,
@@ -76,6 +74,31 @@ function BadgeMarqueeRow({
 
 export default function BadgesSection() {
   const [selected, setSelected] = useState<BadgeItem | null>(null);
+  const [items, setItems] = useState<BadgeItem[]>(BADGES);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase
+      .from("badges")
+      .select("id, title, issuer, image_url")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const remote: BadgeItem[] = data.map((d, i) => ({
+            id: 1000 + i,
+            src: d.image_url,
+            title: d.title,
+            issuer: d.issuer,
+          }));
+          setItems([...remote, ...BADGES]);
+        }
+      });
+  }, []);
+
+  const mid = Math.ceil(items.length / 2);
+  const row1 = items.slice(0, mid);
+  const row2 = items.slice(mid);
 
   return (
     <section id="badges" className="relative py-24 md:py-32 overflow-hidden">
@@ -85,7 +108,7 @@ export default function BadgesSection() {
           <span className="w-10 h-1 rounded-full bg-gradient-to-r from-cyan-600 to-violet-600" />
           <span className="text-xs font-mono text-cyan-700 tracking-wider uppercase flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />
-            {BADGES.length} Digital Badges
+            {items.length} Digital Badges
           </span>
         </div>
 
@@ -102,8 +125,8 @@ export default function BadgesSection() {
         <div className="pointer-events-none absolute inset-y-0 right-0 w-16 md:w-32 bg-gradient-to-l from-[#F8FAFC] to-transparent z-10" />
 
         <div className="space-y-4">
-          <BadgeMarqueeRow items={ROW_1} duration="34s" onSelect={setSelected} />
-          <BadgeMarqueeRow items={ROW_2} reverse duration="38s" onSelect={setSelected} />
+          <BadgeMarqueeRow items={row1} duration="34s" onSelect={setSelected} />
+          <BadgeMarqueeRow items={row2} reverse duration="38s" onSelect={setSelected} />
         </div>
       </div>
 
