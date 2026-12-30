@@ -177,7 +177,7 @@ export default function HeroSection() {
             </button>
             <a
               href="/Emran_Hossain_Resume.pdf"
-              download
+              download="Emran_Hossain_Resume.pdf"
               className="px-5 py-3 rounded-xl bg-white/95 border border-slate-200 text-slate-800 font-medium text-sm hover:border-emerald-500/40 hover:text-emerald-700 transition-all shadow-sm flex items-center gap-2 active:scale-95"
             >
               <Download className="w-4 h-4" />
