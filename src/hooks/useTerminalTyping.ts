@@ -28,18 +28,16 @@ export function useTerminalTyping(speed = 35) {
   const [lines, setLines] = useState<TerminalLine[]>([]);
   const [currentChar, setCurrentChar] = useState(0);
   const [currentLineIndex, setCurrentLineIndex] = useState(0);
-  const [isTyping, setIsTyping] = useState(true);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const isTyping = currentLineIndex < TERMINAL_SEQUENCE.length;
 
   useEffect(() => {
     if (currentLineIndex >= TERMINAL_SEQUENCE.length) {
-      setIsTyping(false);
       // Restart after delay
       const restart = setTimeout(() => {
         setLines([]);
         setCurrentChar(0);
         setCurrentLineIndex(0);
-        setIsTyping(true);
       }, 5000);
       return () => clearTimeout(restart);
     }
@@ -47,9 +45,11 @@ export function useTerminalTyping(speed = 35) {
     const line = TERMINAL_SEQUENCE[currentLineIndex];
 
     if (line.text === "") {
-      setLines((prev) => [...prev, line]);
-      setCurrentLineIndex((prev) => prev + 1);
-      return;
+      const nextLine = setTimeout(() => {
+        setLines((prev) => [...prev, line]);
+        setCurrentLineIndex((prev) => prev + 1);
+      }, 0);
+      return () => clearTimeout(nextLine);
     }
 
     const typeSpeed = line.type === "command" ? speed : speed * 0.5;

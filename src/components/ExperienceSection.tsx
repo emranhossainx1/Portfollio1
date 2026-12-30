@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { useRef } from "react";
 import SectionHeading from "./SectionHeading";
-import { Building2, MapPin, Calendar, Briefcase } from "lucide-react";
+import { Building2, Calendar, Briefcase } from "lucide-react";
 
 const EXPERIENCES = [
   {

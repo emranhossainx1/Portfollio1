@@ -8,24 +8,29 @@ function CyberGlobeInner() {
   const groupRef = useRef<THREE.Group>(null);
   const pointsRef = useRef<THREE.Points>(null);
 
-  // Generate globe points
+  // Generate globe points deterministically
   const { positions, colors } = useMemo(() => {
     const count = 2000;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const radius = 2.2;
 
+    const seeded = (seed: number) => {
+      const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+
     for (let i = 0; i < count; i++) {
-      const phi = Math.acos(2 * Math.random() - 1);
-      const theta = 2 * Math.PI * Math.random();
-      const r = radius + (Math.random() - 0.5) * 0.1;
+      const phi = Math.acos(2 * seeded(i * 3 + 1) - 1);
+      const theta = 2 * Math.PI * seeded(i * 3 + 2);
+      const r = radius + (seeded(i * 3 + 3) - 0.5) * 0.1;
 
       pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       pos[i * 3 + 2] = r * Math.cos(phi);
 
       // Gradient: emerald -> cyan
-      const t = Math.random();
+      const t = seeded(i * 3 + 4);
       col[i * 3] = 0.063 * (1 - t) + 0.024 * t;
       col[i * 3 + 1] = 0.725 * (1 - t) + 0.714 * t;
       col[i * 3 + 2] = 0.506 * (1 - t) + 0.831 * t;

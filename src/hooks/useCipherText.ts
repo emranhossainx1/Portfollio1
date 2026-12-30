@@ -9,9 +9,7 @@ export function useCipherText(
   options: { duration?: number; staggerMs?: number; triggerOnView?: boolean } = {}
 ) {
   const { duration = 800, staggerMs = 30, triggerOnView = true } = options;
-  const [displayText, setDisplayText] = useState(
-    finalText.replace(/[^\s]/g, () => CHARS[Math.floor(Math.random() * CHARS.length)])
-  );
+  const [displayText, setDisplayText] = useState(finalText);
   const [hasTriggered, setHasTriggered] = useState(false);
   const ref = useRef<HTMLElement>(null);
 

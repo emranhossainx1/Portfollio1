@@ -19,7 +19,7 @@ export default function SectionHeading({ number, title, className = "" }: Sectio
       style={{ fontFamily: "'Space Grotesk', sans-serif" }}
     >
       <span className="text-emerald-600 font-mono text-lg md:text-xl font-semibold">
-        {number} //
+        {number} {"//"}
       </span>
       <span className="text-slate-900">{title}</span>
     </motion.h2>

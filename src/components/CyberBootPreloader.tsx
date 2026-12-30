@@ -8,14 +8,10 @@ export default function CyberBootPreloader() {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(false);
-      return;
-    }
-
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setTimeout(() => {
       setVisible(false);
-    }, 1150);
+    }, reduced ? 0 : 1150);
 
     return () => clearTimeout(timer);
   }, []);

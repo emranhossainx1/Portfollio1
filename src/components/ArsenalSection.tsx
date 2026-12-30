@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useInView } from "framer-motion";
+import { motion } from "framer-motion";
 import { useRef, useState } from "react";
 import SectionHeading from "./SectionHeading";
 import {
@@ -159,7 +159,6 @@ function BentoCard({ cat, index }: { cat: typeof CATEGORIES[0]; index: number })
 
 export default function ArsenalSection() {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true });
 
   return (
     <section id="arsenal" className="relative py-24 md:py-32" ref={ref}>
